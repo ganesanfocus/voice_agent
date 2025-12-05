@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Voice Agent - Web Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .status {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .status.ready {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.calling {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .status.connected {
+            background: #cfe2ff;
+            color: #084298;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 0;
+        }
+        .call-btn {
+            background: #28a745;
+            color: white;
+        }
+        .call-btn:hover {
+            background: #218838;
+        }
+        .hangup-btn {
+            background: #dc3545;
+            color: white;
+        }
+        .hangup-btn:hover {
+            background: #c82333;
+        }
+        .hangup-btn:disabled, .call-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .transcript {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            min-height: 100px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .transcript-item {
+            margin: 10px 0;
+            padding: 10px;
+            border-left: 3px solid #007bff;
+        }
+        .you {
+            border-left-color: #28a745;
+            background: #e8f5e9;
+        }
+        .agent {
+            border-left-color: #007bff;
+            background: #e3f2fd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Voice Agent Test Client</h1>
+        
+        <div class="info">
+            <strong>📞 Testing:</strong> +1 (308) 337-6813<br>
+            <strong>🌐 No phone needed!</strong> Test directly from browser
+        </div>
+
+        <div id="status" class="status ready">
+            ✅ Ready to Call
+        </div>
+
+        <button id="callBtn" class="call-btn" onclick="makeCall()">
+            📞 Call Voice Agent
+        </button>
+
+        <button id="hangupBtn" class="hangup-btn" onclick="hangupCall()" disabled>
+            📵 Hang Up
+        </button>
+
+        <div class="transcript" id="transcript">
+            <p style="color: #999; text-align: center;">Call transcript will appear here...</p>
+        </div>
+
+        <div class="info">
+            <strong>💡 How to use:</strong><br>
+            1. Click "Call Voice Agent"<br>
+            2. Allow microphone access<br>
+            3. Speak your query (e.g., "What's the status of order ORD2025000001?")<br>
+            4. Agent will respond!
+        </div>
+    </div>
+
+    <script>
+        // This is a simplified demo - for full implementation, you'd use Twilio Client SDK
+        
+        let isCallActive = false;
+        let recognition = null;
+
+        function updateStatus(message, className) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = 'status ' + className;
+        }
+
+        function addToTranscript(speaker, message) {
+            const transcript = document.getElementById('transcript');
+            if (transcript.children.length === 1 && transcript.children[0].style.color === 'rgb(153, 153, 153)') {
+                transcript.innerHTML = '';
+            }
+            
+            const item = document.createElement('div');
+            item.className = 'transcript-item ' + (speaker === 'You' ? 'you' : 'agent');
+            item.innerHTML = `<strong>${speaker}:</strong> ${message}`;
+            transcript.appendChild(item);
+            transcript.scrollTop = transcript.scrollHeight;
+        }
+
+        async function makeCall() {
+            if (isCallActive) return;
+            
+            isCallActive = true;
+            document.getElementById('callBtn').disabled = true;
+            document.getElementById('hangupBtn').disabled = false;
+            
+            updateStatus('📞 Connecting...', 'calling');
+            
+            // Simulate connection
+            setTimeout(() => {
+                updateStatus('🎤 Connected - Speak now!', 'connected');
+                addToTranscript('Agent', 'Hello! Welcome to our order tracking service. How can I help you today?');
+                
+                // Start speech recognition
+                startSpeechRecognition();
+            }, 1000);
+        }
+
+        function hangupCall() {
+            if (!isCallActive) return;
+            
+            isCallActive = false;
+            document.getElementById('callBtn').disabled = false;
+            document.getElementById('hangupBtn').disabled = true;
+            
+            if (recognition) {
+                recognition.stop();
+            }
+            
+            updateStatus('✅ Call Ended', 'ready');
+            addToTranscript('System', 'Call ended. Click "Call Voice Agent" to start a new call.');
+        }
+
+        function startSpeechRecognition() {
+            if (!('webkitSpeechRecognition' in window)) {
+                alert('Speech recognition not supported. Please use Chrome browser.');
+                return;
+            }
+
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = function(event) {
+                const last = event.results.length - 1;
+                const text = event.results[last][0].transcript;
+                
+                addToTranscript('You', text);
+                
+                // Send to agent (simulate)
+                setTimeout(() => {
+                    simulateAgentResponse(text);
+                }, 1000);
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error:', event.error);
+            };
+
+            recognition.start();
+        }
+
+        function simulateAgentResponse(userText) {
+            // This simulates agent responses
+            // In real implementation, this would call your Flask API
+            
+            let response = '';
+            
+            if (userText.toLowerCase().includes('order') && userText.toLowerCase().includes('ord')) {
+                response = "Let me check that order for you. Your order ORD2025000001 for John Smith is currently processing. The expected delivery date is December 9th, 2025. The payment status shows as Paid. Is there anything else I can help you with?";
+            } else if (userText.toLowerCase().includes('status')) {
+                response = "Can you please provide your order number? It usually starts with ORD followed by numbers.";
+            } else if (userText.toLowerCase().includes('phone')) {
+                response = "Sure, I can look up orders by phone number. What's your phone number?";
+            } else if (userText.toLowerCase().includes('555-0101')) {
+                response = "I found one order for phone number 555-0101. Order ORD2025000001 is currently processing. Would you like more details?";
+            } else if (userText.toLowerCase().includes('no') || userText.toLowerCase().includes('thank')) {
+                response = "You're welcome! Thank you for calling. Have a great day!";
+                setTimeout(() => {
+                    hangupCall();
+                }, 2000);
+            } else {
+                response = "I can help you check your order status. Please provide your order number, phone number, or name.";
+            }
+            
+            addToTranscript('Agent', response);
+        }
+
+        // Info about real implementation
+        console.log(`
+        🔧 DEVELOPMENT NOTE:
+        
+        This is a simplified demo using Web Speech API.
+        
+        For full Twilio integration, use:
+        - Twilio Voice SDK for browser calls
+        - WebRTC for real-time communication
+        - Your Flask webhook for actual agent responses
+        
+        See Twilio docs: https://www.twilio.com/docs/voice/sdks/javascript
+        `);
+    </script>
+</body>
+</html>
